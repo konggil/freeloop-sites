@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>freeloop — terminal</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a0a;
+    color: #00ff41;
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  canvas { position: fixed; top: 0; left: 0; z-index: 0; }
+
+  .terminal {
+    position: relative;
+    z-index: 1;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 60px 40px;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .prompt { color: #0f0; margin-bottom: 8px; opacity: 0.7; }
+  .prompt::before { content: '➜ '; color: #0ff; }
+  .prompt .dir { color: #0ff; }
+
+  .ascii-art {
+    color: #00ff41;
+    font-size: 12px;
+    line-height: 1.2;
+    margin: 20px 0;
+    text-shadow: 0 0 10px rgba(0,255,65,0.5);
+  }
+
+  .section { margin: 16px 0; }
+  .section .label { color: #ff0; }
+  .section .value { color: #0f0; }
+  .section .comment { color: #555; margin-left: 10px; }
+
+  .cursor {
+    display: inline-block;
+    width: 10px;
+    height: 18px;
+    background: #00ff41;
+    animation: blink 1s step-end infinite;
+    vertical-align: middle;
+    margin-left: 2px;
+    box-shadow: 0 0 8px rgba(0,255,65,0.6);
+  }
+
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .input-line { margin-top: 24px; }
+  .input-line .ready { color: #0f0; }
+
+  .links { margin-top: 24px; }
+  .links a { color: #0ff; text-decoration: none; margin-right: 24px; transition: color 0.2s; }
+  .links a:hover { color: #fff; text-shadow: 0 0 8px rgba(0,255,255,0.8); }
+  .links a::before { content: '🔗 '; }
+
+  .scanline {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 2px, rgba(0,0,0,0.05) 2px, rgba(0,0,0,0.05) 4px
+    );
+    pointer-events: none; z-index: 2;
+  }
+
+  @media (max-width: 600px) {
+    .terminal { padding: 30px 20px; }
+    .ascii-art { font-size: 8px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="matrix"></canvas>
+<div class="scanline"></div>
+
+<div class="terminal">
+  <div class="prompt"><span class="dir">~/freeloop</span> cat about.txt</div>
+
+  <pre class="ascii-art">
+ ███████╗██████╗ ███████╗███████╗██╗      ██████╗  ██████╗ ██████╗ 
+ ██╔════╝██╔══██╗██╔════╝██╔════╝██║     ██╔═══██╗██╔═══██╗██╔══██╗
+ █████╗  ██████╔╝█████╗  █████╗  ██║     ██║   ██║██║   ██║██████╔╝
+ ██╔══╝  ██╔══██╗██╔══╝  ██╔══╝  ██║     ██║   ██║██║   ██║██╔═══╝ 
+ ██║     ██║  ██║███████╗███████╗███████╗╚██████╔╝╚██████╔╝██║     
+ ╚═╝     ╚═╝  ╚═╝╚══════╝╚══════╝╚══════╝ ╚═════╝  ╚═════╝ ╚═╝     
+  </pre>
+
+  <div class="section">
+    <span class="label">$ whoami</span>
+    <span class="value">tie</span>
+  </div>
+  <div class="section">
+    <span class="label">$ hostname</span>
+    <span class="value">freeloop.io</span>
+    <span class="comment">// always exploring, always building</span>
+  </div>
+  <div class="section">
+    <span class="label">$ uptime</span>
+    <span class="value">∞</span>
+    <span class="comment">// since the universe started wondering</span>
+  </div>
+  <div class="section">
+    <span class="label">$ skills</span>
+    <span class="value">code · think · build · ship</span>
+  </div>
+  <div class="section">
+    <span class="label">$ status</span>
+    <span class="value" style="color:#0f0;">online</span><span class="cursor"></span>
+  </div>
+
+  <div class="links">
+    <a href="https://github.com/konggil" target="_blank">GitHub</a>
+    <a href="#" onclick="return false;">X</a>
+  </div>
+</div>
+
+<script>
+// Matrix rain
+const canvas = document.getElementById('matrix');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+const chars = 'ｦｧｨｩｪｫｬｭｮｯｰｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789ABCDEF';
+const fontSize = 14;
+const columns = Math.floor(canvas.width / fontSize);
+const drops = Array(columns).fill(0);
+
+function draw() {
+  ctx.fillStyle = 'rgba(10, 10, 10, 0.05)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#0f0';
+  ctx.font = fontSize + 'px monospace';
+
+  for (let i = 0; i < drops.length; i++) {
+    const text = chars[Math.floor(Math.random() * chars.length)];
+    ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+    if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+      drops[i] = 0;
+    }
+    drops[i]++;
+  }
+}
+
+setInterval(draw, 50);
+</script>
+</body>
+</html>
